@@ -80,6 +80,7 @@ Pick a **provider** package for where the sandbox runs:
 | `@tanstack/ai-sandbox-railway`       | Railway sandboxes, private networking   |
 | `@tanstack/ai-sandbox-modal`         | Modal sandboxes, encrypted port tunnels |
 | `@tanstack/ai-sandbox-render`        | Render sandboxes, snapshots, egress     |
+| `@tanstack/ai-sandbox-tangle`        | Tangle sandboxes, snapshots, and fork   |
 
 Install the provider you select separately. For Blaxel:
 
