@@ -101,6 +101,7 @@
         "packages/ai-sandbox-modal",
         "packages/ai-sandbox-railway",
         "packages/ai-sandbox-render",
+        "packages/ai-sandbox-tangle",
         "packages/ai-sandbox-sprites",
         "packages/ai-sandbox-upstash-box",
         "packages/ai-sandbox-vercel"

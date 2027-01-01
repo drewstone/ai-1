@@ -442,10 +442,32 @@ Processes on Render:
 - If the host disconnects, the command keeps running in the sandbox. The [run journal](./journal) owns run identity, so a new host reads the output from the journal.
 - `read`, `readBytes`, and `write` use native file transfer. A read larger than 256 MiB throws the SDK's `SandboxDownloadTooLargeError`. Each other file call is one command, about 0.6 s. Render allows 1,000 commands per minute for each user.
 
+## Tangle
+
+```ts
+import { tangleSandbox } from '@tanstack/ai-sandbox-tangle'
+
+const tangle = tangleSandbox({
+  runtime: 'firecracker',
+  maxSpendUsd: 1,
+})
+```
+
+- **Isolation:** a managed [Tangle](https://tangle.tools) sandbox. Set `runtime` to `docker` or `firecracker`. Omit it to use the platform default.
+- **Auth:** the SDK reads `TANGLE_API_KEY`. Pass `apiKey` to set it in code. Set `baseUrl` for another deployment. The provider creates sandboxes with `agent: false`, so TanStack AI runs the harness. Harness credentials are [workspace secrets](./provisioning).
+- **Working directory:** `/workspace` maps to `/home/agent`. Set `workdir` to change it.
+- **Lifetime:** set `maxLifetimeSeconds` and `idleTimeoutSeconds`. A stopped sandbox keeps its files, so `durableFilesystem` is `true`. Resume by id calls `get`, then `resume()` when the sandbox is stopped.
+- **Network:** `policy.capabilities.network: 'deny'` sends egress `{ mode: 'blocked' }`. Otherwise the provider sends `egressPolicy` when you set it.
+- **Snapshots:** `snapshot()` returns `<sandboxId>:<snapshotId>` because restore needs both ids. `restoreSnapshot()` creates a new sandbox with `fromSnapshot` and `fromSandboxId`. Snapshots stay after delete for about 30 days. `deleteSnapshot()` deletes them.
+- **Fork:** `fork()` calls the native Tangle fork of one child.
+- **Ports:** `ports.connect(port)` calls `previewLinks.create(port)` and returns the public URL.
+- **Processes:** `spawn()` streams stdout and stderr. The process handle has no writable stdin, so `writableStdin` is `false`. `killableProcesses` is `false` until a live kill is measured.
+- **Bridge:** a remote sandbox, so bridged tools need the tunnel in local dev. See [Tools](./tools).
+
 ## `writableStdin` per provider
 
 - `true`: local process, Docker container, Upstash Box, E2B, boxd, Railway, and Modal.
-- `false`: Docker Sandboxes (`sbx`), Daytona, Vercel, Sprites, Blaxel, Cloudflare, and Render. Daytona can write to stdin, but it cannot close stdin, so a process that reads to EOF never starts.
+- `false`: Docker Sandboxes (`sbx`), Daytona, Vercel, Sprites, Blaxel, Cloudflare, Render, and Tangle. Daytona can write to stdin, but it cannot close stdin, so a process that reads to EOF never starts.
 
 When the value is `false`, a harness that reads its prompt from stdin gets the prompt from a file. The shell redirects that file into the process.
 
@@ -476,6 +498,7 @@ If a provider cannot be measured yet, it stays `false`. A `false` value only mak
 | Railway | `true` | **Measured.** `kill()` and an aborted `exec` send `TERM` to the process group, then `KILL` after 2 s. An aborted `spawn` sends `KILL` at once. Each one finishes only when the remote exit is confirmed. Verified against production: the shared journal conformance kill case passes. Spawned `sleep 5 && touch <marker>` commands (one with a background child) were killed before the marker appeared, for `kill()`, an aborted `exec`, and an aborted `spawn`. Needs a project token in `RAILWAY_TOKEN`, or `RAILWAY_API_TOKEN` and `RAILWAY_ENVIRONMENT_ID`. |
 | Modal | `false` | The SDK has no kill for one process and no pid. `kill()` does nothing. An aborted command rejects on the host and continues to run in the sandbox. The live test needs `TANSTACK_MODAL_LIVE_TESTS=1`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, and `MODAL_APP_NAME`. |
 | Render | `true` | **Measured.** Each command records its process group. `kill()` sends the requested signal (`TERM` by default) to the group from a second command, then `KILL` after 2 s. A closed exec stream does not stop the process (measured), so every abort sends the kill. The shared journal conformance kill case passes against a real sandbox. Needs `RENDER_API_KEY` and `RENDER_WORKSPACE_ID`. |
+| Tangle | `false` | Not measured. The SDK documents `process.spawn` and `kill({ tree: true })`. The flag stays `false` until a live sandbox shows that a background child stops. Needs `TANGLE_API_KEY`. |
 
 Each remote provider registers the shared journal conformance suite, so you can test each claim:
 
